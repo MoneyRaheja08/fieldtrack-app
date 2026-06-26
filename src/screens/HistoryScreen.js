@@ -4,6 +4,7 @@ import {
   View, Text, FlatList, StyleSheet, ActivityIndicator, RefreshControl,
 } from "react-native";
 import { api } from "../services/api";
+import { fmtTime } from "../utils/time";
 import { theme } from "../utils/theme";
 
 export default function HistoryScreen() {
@@ -26,7 +27,7 @@ export default function HistoryScreen() {
   useEffect(() => { load(); }, [load]);
 
   function fmt(t) {
-    return t ? new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—";
+    return t ? fmtTime(t) : "—";
   }
 
   function renderItem({ item }) {

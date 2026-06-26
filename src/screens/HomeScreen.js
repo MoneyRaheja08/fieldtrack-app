@@ -10,6 +10,7 @@ import { useAuth } from "../context/AuthContext";
 import { captureLocation } from "../utils/location";
 import { getDeviceId } from "../utils/device";
 import { startGeofencing, flushQueue } from "../utils/geofence";
+import { fmtTime, asUTC } from "../utils/time";
 import { theme } from "../utils/theme";
 import SelfieCapture from "../components/SelfieCapture";
 
@@ -61,7 +62,7 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!today?.clock_in || today?.clock_out) return setElapsed("");
     const tick = () => {
-      const mins = Math.floor((Date.now() - new Date(today.clock_in)) / 60000);
+      const mins = Math.floor((Date.now() - asUTC(today.clock_in)) / 60000);
       setElapsed(`${Math.floor(mins / 60)}h ${mins % 60}m`);
     };
     tick();
@@ -159,7 +160,7 @@ export default function HomeScreen() {
             {new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
           </Text>
           <Text style={[styles.bigTime, clockedIn && { color: theme.green }, done && { color: theme.muted }]}>
-            {clockedIn ? new Date(today.clock_in).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+            {clockedIn ? fmtTime(today.clock_in)
               : done ? "Done" : "--:--"}
           </Text>
           {clockedIn && <Text style={styles.sub}>Clocked in · {elapsed} elapsed</Text>}
@@ -207,9 +208,9 @@ export default function HomeScreen() {
             {presence.away_segments?.map((seg, i) => (
               <View key={i} style={styles.awayRow}>
                 <Text style={styles.awayText}>
-                  {new Date(seg.left_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  {fmtTime(seg.left_at)}
                   {"  →  "}
-                  {new Date(seg.returned_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  {fmtTime(seg.returned_at)}
                 </Text>
                 <Text style={styles.awayMins}>{seg.minutes} min</Text>
               </View>
@@ -217,7 +218,7 @@ export default function HomeScreen() {
             {presence.still_away && (
               <View style={styles.awayRow}>
                 <Text style={[styles.awayText, { color: theme.amber }]}>
-                  Left {new Date(presence.still_away.left_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · not back yet
+                  Left {fmtTime(presence.still_away.left_at)} · not back yet
                 </Text>
                 <Text style={[styles.awayMins, { color: theme.amber }]}>{presence.still_away.minutes} min</Text>
               </View>
