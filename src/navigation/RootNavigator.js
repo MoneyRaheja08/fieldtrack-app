@@ -9,6 +9,7 @@ import { useAuth } from "../context/AuthContext";
 import LoginScreen from "../screens/LoginScreen";
 import HomeScreen from "../screens/HomeScreen";
 import HistoryScreen from "../screens/HistoryScreen";
+import ReportsScreen from "../screens/ReportsScreen";
 import { theme } from "../utils/theme";
 
 const Tab = createBottomTabNavigator();
@@ -30,12 +31,13 @@ function Tabs() {
         tabBarActiveTintColor: theme.accent,
         tabBarInactiveTintColor: theme.muted,
         tabBarIcon: ({ color, size }) => {
-          const icon = route.name === "Clock" ? "time" : "list";
+          const icon = route.name === "Clock" ? "time" : route.name === "Reports" ? "bar-chart" : "list";
           return <Ionicons name={icon} size={size} color={color} />;
         },
       })}
     >
       <Tab.Screen name="Clock" component={HomeScreen} />
+      <Tab.Screen name="Reports" component={ReportsScreen} />
       <Tab.Screen name="History" component={HistoryScreen} />
     </Tab.Navigator>
   );

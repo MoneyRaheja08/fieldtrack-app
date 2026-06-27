@@ -67,6 +67,7 @@ export const api = {
     request("/attendance/clock-out", { method: "POST", body: punch }),
   today: () => request("/attendance/today"),
   myHistory: (limit = 30) => request(`/attendance/me?limit=${limit}`),
+  mySummary: (month) => request(`/attendance/summary${month ? `?month=${month}` : ""}`),
 
   // ── Geofence (auto enter/exit) ──
   geofenceEvent: (evt) =>
