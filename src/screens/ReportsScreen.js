@@ -34,7 +34,7 @@ export default function ReportsScreen() {
   }
 
   function renderItem({ item }) {
-    const dur = item.duration_minutes;
+    const net = item.net_minutes;
     return (
       <View style={styles.row}>
         <View>
@@ -50,7 +50,7 @@ export default function ReportsScreen() {
             </Text>
           </View>
           <Text style={styles.dur}>
-            {dur != null ? `${Math.floor(dur / 60)}h ${dur % 60}m` : "—"}
+            {net != null ? `${Math.floor(net / 60)}h ${net % 60}m` : "—"}
           </Text>
         </View>
       </View>
@@ -81,7 +81,7 @@ export default function ReportsScreen() {
               </View>
               <View style={styles.summaryCard}>
                 <Text style={[styles.sumValue, { color: theme.green }]}>{summary?.total_hours ?? 0}</Text>
-                <Text style={styles.sumLabel}>Total Hours</Text>
+                <Text style={styles.sumLabel}>Time Spent (hrs)</Text>
               </View>
               <View style={styles.summaryCard}>
                 <Text style={[styles.sumValue, { color: theme.amber }]}>{summary?.late_count ?? 0}</Text>
@@ -117,6 +117,7 @@ const styles = StyleSheet.create({
   },
   day: { color: theme.text, fontSize: 15, fontWeight: "600" },
   times: { color: theme.muted, fontSize: 13, marginTop: 2 },
+  away: { color: theme.amber, fontSize: 12, marginTop: 2 },
   right: { alignItems: "flex-end" },
   badge: { borderRadius: 6, paddingHorizontal: 10, paddingVertical: 3 },
   badgeText: { fontSize: 12, fontWeight: "600" },

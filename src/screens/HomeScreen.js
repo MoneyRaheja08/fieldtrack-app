@@ -10,7 +10,7 @@ import { useAuth } from "../context/AuthContext";
 import { captureLocation } from "../utils/location";
 import { getDeviceId } from "../utils/device";
 import { startGeofencing, flushQueue } from "../utils/geofence";
-import { startLocationPings, stopLocationPings } from "../utils/locationPing";
+import { startLocationPings, stopLocationPings, flushUnsent } from "../utils/locationPing";
 import { fmtTime, asUTC } from "../utils/time";
 import { theme } from "../utils/theme";
 import SelfieCapture from "../components/SelfieCapture";
@@ -51,6 +51,7 @@ export default function HomeScreen() {
     (async () => {
       try {
         await flushQueue();                  // send any offline-queued crossings
+        await flushUnsent();                 // upload GPS points stored while app was closed
         const sites = await api.sites();
         if (sites?.length) await startGeofencing(sites);
       } catch (e) {
@@ -197,46 +198,6 @@ export default function HomeScreen() {
             )}
           </View>
         </View>
-
-        <View style={styles.infoCard}>
-          <Text style={styles.infoTitle}>Verification on each punch</Text>
-          {[
-            "📍 GPS location captured",
-            "📷 Selfie photo for proof",
-            "🛡️ Fake-location blocked",
-            "📱 Locked to this device",
-          ].map((t) => (
-            <Text key={t} style={styles.infoItem}>{t}</Text>
-          ))}
-        </View>
-
-        {presence && (presence.away_segments?.length > 0 || presence.still_away) && (
-          <View style={styles.infoCard}>
-            <Text style={styles.infoTitle}>Time away from site today</Text>
-            {presence.away_segments?.map((seg, i) => (
-              <View key={i} style={styles.awayRow}>
-                <Text style={styles.awayText}>
-                  {fmtTime(seg.left_at)}
-                  {"  →  "}
-                  {fmtTime(seg.returned_at)}
-                </Text>
-                <Text style={styles.awayMins}>{seg.minutes} min</Text>
-              </View>
-            ))}
-            {presence.still_away && (
-              <View style={styles.awayRow}>
-                <Text style={[styles.awayText, { color: theme.amber }]}>
-                  Left {fmtTime(presence.still_away.left_at)} · not back yet
-                </Text>
-                <Text style={[styles.awayMins, { color: theme.amber }]}>{presence.still_away.minutes} min</Text>
-              </View>
-            )}
-            <View style={styles.awayTotal}>
-              <Text style={styles.awayTotalText}>Total away</Text>
-              <Text style={styles.awayTotalText}>{presence.total_away_minutes} min</Text>
-            </View>
-          </View>
-        )}
       </ScrollView>
 
       <Modal visible={showCamera} animationType="slide">
