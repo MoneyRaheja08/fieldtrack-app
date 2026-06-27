@@ -3,8 +3,9 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "./src/context/AuthContext";
 import RootNavigator from "./src/navigation/RootNavigator";
-// Importing this registers the background geofence task at startup.
+// Importing these registers the background tasks at startup.
 import "./src/utils/geofence";
+import "./src/utils/locationPing";
 
 export default function App() {
   return (

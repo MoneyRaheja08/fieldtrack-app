@@ -10,6 +10,7 @@ import { useAuth } from "../context/AuthContext";
 import { captureLocation } from "../utils/location";
 import { getDeviceId } from "../utils/device";
 import { startGeofencing, flushQueue } from "../utils/geofence";
+import { startLocationPings, stopLocationPings } from "../utils/locationPing";
 import { fmtTime, asUTC } from "../utils/time";
 import { theme } from "../utils/theme";
 import SelfieCapture from "../components/SelfieCapture";
@@ -110,6 +111,13 @@ export default function HomeScreen() {
       const punch = { ...loc, device_id: deviceId, selfie_base64: base64 };
       const res =
         action === "in" ? await api.clockIn(punch) : await api.clockOut(punch);
+
+      // Start/stop background location pings with the shift
+      if (action === "in") {
+        startLocationPings().catch(() => {});
+      } else {
+        stopLocationPings().catch(() => {});
+      }
 
       if (res.flags?.length) {
         Alert.alert("Recorded with notes", `Flagged: ${res.flags.join(", ")}`);

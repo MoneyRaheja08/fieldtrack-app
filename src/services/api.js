@@ -71,6 +71,8 @@ export const api = {
   // ── Geofence (auto enter/exit) ──
   geofenceEvent: (evt) =>
     request("/geofence/event", { method: "POST", body: evt }),
+  locationPing: (ping) =>
+    request("/geofence/ping", { method: "POST", body: ping }),
   myPresenceToday: () => request("/geofence/presence/today"),
   sites: () => request("/attendance/sites/active"),
 
