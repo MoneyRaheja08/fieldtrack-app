@@ -44,10 +44,22 @@ export default function ReportsScreen() {
           <Text style={styles.times}>{fmtTime(item.clock_in)} → {fmtTime(item.clock_out)}</Text>
         </View>
         <View style={styles.right}>
-          <View style={[styles.badge, { backgroundColor: (item.is_late ? theme.amber : theme.green) + "22" }]}>
-            <Text style={[styles.badgeText, { color: item.is_late ? theme.amber : theme.green }]}>
-              {item.is_late ? "Late" : "On Time"}
-            </Text>
+          <View style={{ flexDirection: "row", gap: 4 }}>
+            {item.is_late && (
+              <View style={[styles.badge, { backgroundColor: theme.amber + "22" }]}>
+                <Text style={[styles.badgeText, { color: theme.amber }]}>Late</Text>
+              </View>
+            )}
+            {item.left_early && (
+              <View style={[styles.badge, { backgroundColor: theme.red + "22" }]}>
+                <Text style={[styles.badgeText, { color: theme.red }]}>Left early</Text>
+              </View>
+            )}
+            {!item.is_late && !item.left_early && (
+              <View style={[styles.badge, { backgroundColor: theme.green + "22" }]}>
+                <Text style={[styles.badgeText, { color: theme.green }]}>On Time</Text>
+              </View>
+            )}
           </View>
           <Text style={styles.dur}>
             {net != null ? `${Math.floor(net / 60)}h ${net % 60}m` : "—"}

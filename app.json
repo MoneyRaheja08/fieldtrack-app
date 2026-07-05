@@ -10,9 +10,7 @@
       "backgroundColor": "#0F1117",
       "resizeMode": "contain"
     },
-    "assetBundlePatterns": [
-      "**/*"
-    ],
+    "assetBundlePatterns": ["**/*"],
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.yourco.fieldtrack",
@@ -20,10 +18,7 @@
         "NSLocationWhenInUseUsageDescription": "FieldTrack records your location when you clock in or out to verify attendance.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "FieldTrack detects when you arrive at or leave a job site to track your hours accurately, even in the background.",
         "NSCameraUsageDescription": "FieldTrack takes a selfie when you clock in to verify your identity.",
-        "UIBackgroundModes": [
-          "location",
-          "fetch"
-        ]
+        "UIBackgroundModes": ["location", "fetch"]
       }
     },
     "android": {
@@ -53,8 +48,7 @@
         {
           "cameraPermission": "FieldTrack takes a selfie when you clock in to verify your identity."
         }
-      ],
-      "expo-font"
+      ]
     ],
     "extra": {
       "eas": {

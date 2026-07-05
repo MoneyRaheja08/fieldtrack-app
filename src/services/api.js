@@ -74,6 +74,9 @@ export const api = {
     request("/geofence/event", { method: "POST", body: evt }),
   locationPing: (ping) =>
     request("/geofence/ping", { method: "POST", body: ping }),
+  locationStatus: (status) =>
+    request("/geofence/location-status", { method: "POST", body: status }),
+  presentTime: () => request("/geofence/present-time"),
   myPresenceToday: () => request("/geofence/presence/today"),
   sites: () => request("/attendance/sites/active"),
 

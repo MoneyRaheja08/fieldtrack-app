@@ -1,10 +1,9 @@
 // Employee home: shows today's status and drives the clock-in/out flow.
 // Flow: tap punch -> capture location (+ mock check) -> selfie -> POST.
 import React, { useState, useEffect, useCallback } from "react";
-import {
-  View, Text, TouchableOpacity, StyleSheet, ScrollView,
-  ActivityIndicator, Alert, RefreshControl, Modal,
-} from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView,
+  ActivityIndicator, Alert, RefreshControl, Modal, Linking } from "react-native";
+import * as Location from "expo-location";
 import { api } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { captureLocation } from "../utils/location";
@@ -12,6 +11,7 @@ import { getDeviceId } from "../utils/device";
 import { startGeofencing, flushQueue } from "../utils/geofence";
 import { startLocationPings, stopLocationPings, flushUnsent } from "../utils/locationPing";
 import { fmtTime, asUTC } from "../utils/time";
+import { getWifiInfo } from "../utils/wifi";
 import { theme } from "../utils/theme";
 import SelfieCapture from "../components/SelfieCapture";
 
@@ -25,6 +25,10 @@ export default function HomeScreen() {
   const [pendingAction, setPendingAction] = useState(null); // "in" | "out"
   const [elapsed, setElapsed] = useState("");
   const [presence, setPresence] = useState(null);
+  const [locOn, setLocOn] = useState(true);
+  const [wifiOn, setWifiOn] = useState(true);
+  const [presentSec, setPresentSec] = useState(null);
+  const [presentCounting, setPresentCounting] = useState(false);
 
   const loadToday = useCallback(async () => {
     try {
@@ -72,6 +76,79 @@ export default function HomeScreen() {
     return () => clearInterval(id);
   }, [today]);
 
+  // Derived values (safe to compute every render)
+  const clockedIn = today && !today.clock_out;
+  const done = today && today.clock_out;
+
+  // Live location + wifi status check. Declared BEFORE any early return so the
+  // hook order never changes between renders (React requires this).
+  useEffect(() => {
+    if (!clockedIn) { setLocOn(true); setWifiOn(true); return; }
+    let alive = true;
+    let lastReported = null;
+    async function check() {
+      let enabled = true;
+      try {
+        enabled = await Location.hasServicesEnabledAsync();
+        if (alive) setLocOn(enabled);
+      } catch { if (alive) setLocOn(true); }
+      let w = { platform: "unknown", bssid: null };
+      try {
+        w = await getWifiInfo();
+        if (alive) setWifiOn(w.platform !== "android" ? true : !!w.bssid);
+      } catch { if (alive) setWifiOn(true); }
+
+      // Tell the backend IMMEDIATELY when location state changes, so the
+      // present-time timer resumes/pauses within seconds (not the 3-min tick).
+      if (enabled !== lastReported) {
+        lastReported = enabled;
+        try {
+          await api.locationStatus({
+            location_enabled: enabled,
+            at: new Date().toISOString(),
+          });
+          // Pull a fresh present-time right away so the timer reflects it
+          const r = await api.presentTime();
+          if (alive && r && r.clocked_in) {
+            setPresentSec(r.present_seconds);
+            setPresentCounting(!!r.counting);
+          }
+        } catch { /* will retry next check */ }
+      }
+    }
+    check();
+    const t = setInterval(check, 20000);
+    return () => { alive = false; clearInterval(t); };
+  }, [clockedIn]);
+
+  // Fetch present-time from backend periodically (source of truth), then
+  // tick it locally every second for a live feel. Frozen when not counting.
+  useEffect(() => {
+    if (!clockedIn) { setPresentSec(null); setPresentCounting(false); return; }
+    let alive = true;
+    async function pull() {
+      try {
+        const r = await api.presentTime();
+        if (!alive) return;
+        if (r && r.clocked_in) {
+          setPresentSec(r.present_seconds);
+          setPresentCounting(!!r.counting);
+        }
+      } catch { /* keep last value */ }
+    }
+    pull();
+    const sync = setInterval(pull, 30000);   // re-sync with backend every 30s
+    return () => { alive = false; clearInterval(sync); };
+  }, [clockedIn]);
+
+  useEffect(() => {
+    if (!clockedIn || !presentCounting) return;   // only tick when counting
+    const id = setInterval(() => {
+      setPresentSec((s) => (s == null ? s : s + 1));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [clockedIn, presentCounting]);
+
   // Step 1: user taps a punch button -> grab location, then open camera
   async function startPunch(action) {
     setPunching(true);
@@ -109,7 +186,11 @@ export default function HomeScreen() {
     const { action, loc } = pendingAction;
     try {
       const deviceId = await getDeviceId();
-      const punch = { ...loc, device_id: deviceId, selfie_base64: base64 };
+      const wifi = await getWifiInfo();
+      const punch = {
+        ...loc, device_id: deviceId, selfie_base64: base64,
+        wifi_bssid: wifi.bssid, platform: wifi.platform,
+      };
       const res =
         action === "in" ? await api.clockIn(punch) : await api.clockOut(punch);
 
@@ -141,9 +222,6 @@ export default function HomeScreen() {
       </View>
     );
 
-  const clockedIn = today && !today.clock_out;
-  const done = today && today.clock_out;
-
   return (
     <View style={styles.container}>
       <ScrollView
@@ -164,6 +242,29 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
+        {clockedIn && (!locOn || !wifiOn) && (
+          <View style={styles.warnBanner}>
+            <Text style={styles.warnTitle}>⚠️ Your time is NOT being counted</Text>
+            {!locOn && (
+              <TouchableOpacity onPress={() => Linking.openSettings()}>
+                <Text style={styles.warnLine}>📍 Location is OFF — tap to turn it on</Text>
+              </TouchableOpacity>
+            )}
+            {!wifiOn && (
+              <TouchableOpacity onPress={() => Linking.openSettings()}>
+                <Text style={styles.warnLine}>📶 Not connected to shop Wi-Fi — tap to fix</Text>
+              </TouchableOpacity>
+            )}
+            <Text style={styles.warnFoot}>Fix this to keep your working time counting.</Text>
+          </View>
+        )}
+
+        {clockedIn && locOn && wifiOn && (
+          <View style={styles.okBanner}>
+            <Text style={styles.okText}>✅ You're being counted — location & Wi-Fi OK</Text>
+          </View>
+        )}
+
         <View style={styles.statusCard}>
           <Text style={styles.date}>
             {new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}
@@ -173,6 +274,18 @@ export default function HomeScreen() {
               : done ? "Done" : "--:--"}
           </Text>
           {clockedIn && <Text style={styles.sub}>Clocked in · {elapsed} elapsed</Text>}
+
+          {clockedIn && presentSec != null && (
+            <View style={styles.presentBox}>
+              <Text style={styles.presentLabel}>PRESENT TIME</Text>
+              <Text style={[styles.presentTime, !presentCounting && { color: theme.muted }]}>
+                {`${Math.floor(presentSec / 3600)}h ${Math.floor((presentSec % 3600) / 60)}m ${presentSec % 60}s`}
+              </Text>
+              <Text style={[styles.presentState, { color: presentCounting ? theme.green : theme.red }]}>
+                {presentCounting ? "● Counting" : "❚❚ Paused — not being counted"}
+              </Text>
+            </View>
+          )}
           {done && (
             <Text style={styles.sub}>
               {`${Math.floor(today.duration_minutes / 60)}h ${today.duration_minutes % 60}m worked`}
@@ -219,6 +332,24 @@ const styles = StyleSheet.create({
   role: { color: theme.muted, fontSize: 13, marginTop: 2 },
   signout: { borderWidth: 1, borderColor: theme.border, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7 },
   signoutText: { color: theme.text, fontSize: 13 },
+  presentBox: {
+    marginTop: 14, paddingTop: 14, borderTopWidth: 0.5, borderTopColor: theme.border,
+    alignItems: "center",
+  },
+  presentLabel: { color: theme.muted, fontSize: 11, letterSpacing: 1, fontWeight: "700" },
+  presentTime: { color: theme.green, fontSize: 28, fontWeight: "700", marginTop: 2 },
+  presentState: { fontSize: 12, fontWeight: "600", marginTop: 2 },
+  warnBanner: {
+    backgroundColor: "rgba(239,68,68,0.15)", borderWidth: 1, borderColor: theme.red,
+    borderRadius: 12, padding: 14, marginBottom: 14,
+  },
+  warnTitle: { color: theme.red, fontSize: 15, fontWeight: "700", marginBottom: 8 },
+  warnLine: { color: theme.text, fontSize: 14, paddingVertical: 6, fontWeight: "600" },
+  warnFoot: { color: theme.muted, fontSize: 12, marginTop: 6 },
+  okBanner: {
+    backgroundColor: "rgba(34,197,94,0.12)", borderRadius: 12, padding: 10, marginBottom: 14,
+  },
+  okText: { color: theme.green, fontSize: 13, fontWeight: "600", textAlign: "center" },
   statusCard: {
     backgroundColor: theme.card, borderRadius: theme.radius, borderWidth: 1,
     borderColor: theme.border, padding: 24, alignItems: "center",

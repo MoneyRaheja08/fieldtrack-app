@@ -1,9 +1,8 @@
 // Navigation root: auth gate -> bottom tabs for employees.
 import React from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, View, Text } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { Ionicons } from "@expo/vector-icons";
 
 import { useAuth } from "../context/AuthContext";
 import LoginScreen from "../screens/LoginScreen";
@@ -22,6 +21,9 @@ const navTheme = {
   },
 };
 
+// Emoji tab icons — no icon font needed, so nothing to load/crash at startup.
+const TAB_EMOJI = { Clock: "⏱", Reports: "📊", History: "📋" };
+
 function Tabs() {
   return (
     <Tab.Navigator
@@ -30,10 +32,11 @@ function Tabs() {
         tabBarStyle: { backgroundColor: theme.surface, borderTopColor: theme.border },
         tabBarActiveTintColor: theme.accent,
         tabBarInactiveTintColor: theme.muted,
-        tabBarIcon: ({ color, size }) => {
-          const icon = route.name === "Clock" ? "time" : route.name === "Reports" ? "bar-chart" : "list";
-          return <Ionicons name={icon} size={size} color={color} />;
-        },
+        tabBarIcon: ({ color, size }) => (
+          <Text style={{ fontSize: size ? size - 2 : 20, color }}>
+            {TAB_EMOJI[route.name] || "•"}
+          </Text>
+        ),
       })}
     >
       <Tab.Screen name="Clock" component={HomeScreen} />

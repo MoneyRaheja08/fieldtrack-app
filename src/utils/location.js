@@ -21,9 +21,18 @@ export async function captureLocation() {
     throw e;
   }
 
-  const pos = await Location.getCurrentPositionAsync({
-    accuracy: Location.Accuracy.High,
-  });
+  // Wait for a GOOD fix: phones return a rough location instantly, then
+  // refine. Try up to 3 times for accuracy under 75m before settling for
+  // the best fix we got — cuts false geofence failures dramatically.
+  const GOOD_ACCURACY_M = 75;
+  let pos = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    pos = await Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.Highest,
+    });
+    if (pos.coords.accuracy && pos.coords.accuracy <= GOOD_ACCURACY_M) break;
+    await new Promise((r) => setTimeout(r, 2000));   // let GPS settle
+  }
 
   // expo-location exposes `mocked` on Android (boolean). iOS doesn't allow
   // mock GPS without jailbreak, so it's undefined there — treat as false.

@@ -12,6 +12,7 @@ import { getDeviceId } from "./device";
 export const GEOFENCE_TASK = "fieldtrack-geofence";
 
 // The task runs in the background when a boundary is crossed.
+try {
 TaskManager.defineTask(GEOFENCE_TASK, async ({ data, error }) => {
   if (error) return;
   const { eventType, region } = data;
@@ -39,6 +40,7 @@ TaskManager.defineTask(GEOFENCE_TASK, async ({ data, error }) => {
     await queueEvent({ type, region });
   }
 });
+} catch (e) { /* task registration failed — app still runs */ }
 
 // ── Offline queue (sync when back online) ──────────────
 const QUEUE_KEY = "ft_geofence_queue";
