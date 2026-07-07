@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "FieldTrack",
+    "name": "Attendance",
     "slug": "fieldtrack",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -15,9 +15,9 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.yourco.fieldtrack",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "FieldTrack records your location when you clock in or out to verify attendance.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "FieldTrack detects when you arrive at or leave a job site to track your hours accurately, even in the background.",
-        "NSCameraUsageDescription": "FieldTrack takes a selfie when you clock in to verify your identity.",
+        "NSLocationWhenInUseUsageDescription": "Attendance records your location when you clock in or out to verify attendance.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Attendance detects when you arrive at or leave a job site to track your hours accurately, even in the background.",
+        "NSCameraUsageDescription": "Attendance takes a selfie when you clock in to verify your identity.",
         "UIBackgroundModes": ["location", "fetch"]
       }
     },
@@ -38,15 +38,15 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "FieldTrack records your location when you clock in or out to verify attendance.",
-          "locationAlwaysAndWhenInUsePermission": "FieldTrack detects when you arrive at or leave a job site to track your hours accurately.",
+          "locationWhenInUsePermission": "Attendance records your location when you clock in or out to verify attendance.",
+          "locationAlwaysAndWhenInUsePermission": "Attendance detects when you arrive at or leave a job site to track your hours accurately.",
           "isAndroidBackgroundLocationEnabled": true
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "FieldTrack takes a selfie when you clock in to verify your identity."
+          "cameraPermission": "Attendance takes a selfie when you clock in to verify your identity."
         }
       ]
     ],

@@ -45,7 +45,7 @@ export default function LoginScreen() {
     >
       <View style={styles.header}>
         <Text style={styles.logo}>🗺️</Text>
-        <Text style={styles.title}>FieldTrack</Text>
+        <Text style={styles.title}>Attendance</Text>
         <Text style={styles.subtitle}>Attendance & Location</Text>
       </View>
 

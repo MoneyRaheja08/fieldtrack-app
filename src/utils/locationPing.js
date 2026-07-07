@@ -118,7 +118,7 @@ async function _startUpdates(intervalMs) {
     distanceInterval: 0,
     showsBackgroundLocationIndicator: false,
     foregroundService: {
-      notificationTitle: "FieldTrack",
+      notificationTitle: "Attendance",
       notificationBody: "Tracking attendance while you're clocked in.",
       notificationColor: "#4F8EF7",
     },

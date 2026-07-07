@@ -1,6 +1,6 @@
 // Employee home: shows today's status and drives the clock-in/out flow.
 // Flow: tap punch -> capture location (+ mock check) -> selfie -> POST.
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView,
   ActivityIndicator, Alert, RefreshControl, Modal, Linking } from "react-native";
 import * as Location from "expo-location";
@@ -29,6 +29,15 @@ export default function HomeScreen() {
   const [wifiOn, setWifiOn] = useState(true);
   const [presentSec, setPresentSec] = useState(null);
   const [presentCounting, setPresentCounting] = useState(false);
+  const [wifiRequired, setWifiRequired] = useState(false);   // does the site need wifi?
+  // Refs mirror the latest loc/wifi so the 30s backend-pull reads current
+  // values (not a stale closure) when deciding whether to accept the number.
+  const locOnRef = useRef(true);
+  const wifiOnRef = useRef(true);
+  const wifiRequiredRef = useRef(false);
+  useEffect(() => { locOnRef.current = locOn; }, [locOn]);
+  useEffect(() => { wifiOnRef.current = wifiOn; }, [wifiOn]);
+  useEffect(() => { wifiRequiredRef.current = wifiRequired; }, [wifiRequired]);
 
   const loadToday = useCallback(async () => {
     try {
@@ -98,8 +107,7 @@ export default function HomeScreen() {
         if (alive) setWifiOn(w.platform !== "android" ? true : !!w.bssid);
       } catch { if (alive) setWifiOn(true); }
 
-      // Tell the backend IMMEDIATELY when location state changes, so the
-      // present-time timer resumes/pauses within seconds (not the 3-min tick).
+      // Report location status when it CHANGES (so pause/resume is instant).
       if (enabled !== lastReported) {
         lastReported = enabled;
         try {
@@ -107,14 +115,47 @@ export default function HomeScreen() {
             location_enabled: enabled,
             at: new Date().toISOString(),
           });
-          // Pull a fresh present-time right away so the timer reflects it
-          const r = await api.presentTime();
-          if (alive && r && r.clocked_in) {
-            setPresentSec(r.present_seconds);
-            setPresentCounting(!!r.counting);
-          }
-        } catch { /* will retry next check */ }
+        } catch { /* will retry */ }
       }
+
+      // HEARTBEAT: whenever the app is open and location is on (and wifi ok, or
+      // not required), send a real ping so a fresh presence beat is created.
+      // This keeps the timer COUNTING even if the OS killed the background
+      // ping task — as long as the employee has the app open and is present.
+      const wifiFine = w.platform !== "android" ? true : (!!w.bssid || !wifiRequiredRef.current);
+      if (enabled && wifiFine) {
+        try {
+          const pos = await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Balanced,
+          });
+          const deviceId = await getDeviceId();
+          await api.locationPing({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            is_mocked: pos.coords.mocked === true,
+            device_id: deviceId,
+            recorded_at: new Date().toISOString(),
+            wifi_bssid: w.bssid,
+            platform: w.platform,
+          });
+        } catch { /* GPS not ready — next check retries */ }
+      }
+
+      // Pull fresh present-time so the timer reflects the latest beat.
+      try {
+        const r = await api.presentTime();
+        if (alive && r && r.clocked_in) {
+          setPresentCounting(!!r.counting);
+          setWifiRequired(!!r.wifi_required);
+          const okNow = !!r.counting && locOnRef.current &&
+            (wifiOnRef.current || !r.wifi_required);
+          if (okNow) {
+            setPresentSec(r.present_seconds);
+          } else {
+            setPresentSec((cur) => (cur == null ? r.present_seconds : cur));
+          }
+        }
+      } catch { /* keep last value */ }
     }
     check();
     const t = setInterval(check, 20000);
@@ -129,10 +170,17 @@ export default function HomeScreen() {
     async function pull() {
       try {
         const r = await api.presentTime();
-        if (!alive) return;
-        if (r && r.clocked_in) {
+        if (!alive || !r || !r.clocked_in) return;
+        setPresentCounting(!!r.counting);
+        setWifiRequired(!!r.wifi_required);
+        // Accept the backend number only when genuinely counting (location ok,
+        // and wifi ok OR not required). When paused, keep the frozen local value.
+        const wifiFine = wifiOnRef.current || !r.wifi_required;
+        const okNow = !!r.counting && locOnRef.current && wifiFine;
+        if (okNow) {
           setPresentSec(r.present_seconds);
-          setPresentCounting(!!r.counting);
+        } else {
+          setPresentSec((cur) => (cur == null ? r.present_seconds : cur));
         }
       } catch { /* keep last value */ }
     }
@@ -141,13 +189,19 @@ export default function HomeScreen() {
     return () => { alive = false; clearInterval(sync); };
   }, [clockedIn]);
 
+  // Effective counting = backend says counting AND location ok AND (wifi ok OR
+  // wifi not required for this site). Wi-Fi only matters if the site has Wi-Fi
+  // configured — otherwise it's GPS-only and wifi is ignored.
+  const wifiOkOrNotNeeded = wifiOn || !wifiRequired;
+  const effectiveCounting = presentCounting && locOn && wifiOkOrNotNeeded;
+
   useEffect(() => {
-    if (!clockedIn || !presentCounting) return;   // only tick when counting
+    if (!clockedIn || !effectiveCounting) return;   // only tick when truly counting
     const id = setInterval(() => {
       setPresentSec((s) => (s == null ? s : s + 1));
     }, 1000);
     return () => clearInterval(id);
-  }, [clockedIn, presentCounting]);
+  }, [clockedIn, effectiveCounting]);
 
   // Step 1: user taps a punch button -> grab location, then open camera
   async function startPunch(action) {
@@ -242,7 +296,7 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        {clockedIn && (!locOn || !wifiOn) && (
+        {clockedIn && (!locOn || (!wifiOn && wifiRequired)) && (
           <View style={styles.warnBanner}>
             <Text style={styles.warnTitle}>⚠️ Your time is NOT being counted</Text>
             {!locOn && (
@@ -250,7 +304,7 @@ export default function HomeScreen() {
                 <Text style={styles.warnLine}>📍 Location is OFF — tap to turn it on</Text>
               </TouchableOpacity>
             )}
-            {!wifiOn && (
+            {!wifiOn && wifiRequired && (
               <TouchableOpacity onPress={() => Linking.openSettings()}>
                 <Text style={styles.warnLine}>📶 Not connected to shop Wi-Fi — tap to fix</Text>
               </TouchableOpacity>
@@ -259,9 +313,12 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {clockedIn && locOn && wifiOn && (
+        {clockedIn && locOn && (wifiOn || !wifiRequired) && (
           <View style={styles.okBanner}>
-            <Text style={styles.okText}>✅ You're being counted — location & Wi-Fi OK</Text>
+            <Text style={styles.okText}>
+              {wifiRequired ? "✅ You're being counted — location & Wi-Fi OK"
+                            : "✅ You're being counted — location OK"}
+            </Text>
           </View>
         )}
 
@@ -278,11 +335,11 @@ export default function HomeScreen() {
           {clockedIn && presentSec != null && (
             <View style={styles.presentBox}>
               <Text style={styles.presentLabel}>PRESENT TIME</Text>
-              <Text style={[styles.presentTime, !presentCounting && { color: theme.muted }]}>
+              <Text style={[styles.presentTime, !effectiveCounting && { color: theme.muted }]}>
                 {`${Math.floor(presentSec / 3600)}h ${Math.floor((presentSec % 3600) / 60)}m ${presentSec % 60}s`}
               </Text>
-              <Text style={[styles.presentState, { color: presentCounting ? theme.green : theme.red }]}>
-                {presentCounting ? "● Counting" : "❚❚ Paused — not being counted"}
+              <Text style={[styles.presentState, { color: effectiveCounting ? theme.green : theme.red }]}>
+                {effectiveCounting ? "● Counting" : "❚❚ Paused — not being counted"}
               </Text>
             </View>
           )}

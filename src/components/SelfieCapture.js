@@ -19,9 +19,13 @@ export default function SelfieCapture({ onCapture, onCancel }) {
     try {
       const photo = await cameraRef.current.takePictureAsync({
         base64: true,
-        quality: 0.4,        // keep payload small
-        skipProcessing: true,
+        quality: 0.3,          // lower quality = smaller payload
+        skipProcessing: false, // let the OS downscale/compress
+        imageType: "jpg",
       });
+      // A verification selfie doesn't need full resolution. If the base64 is
+      // still large, that's fine now — the backend cap was raised — but lower
+      // quality keeps uploads fast on weak signal.
       onCapture(photo.base64);
     } catch {
       setBusy(false);
